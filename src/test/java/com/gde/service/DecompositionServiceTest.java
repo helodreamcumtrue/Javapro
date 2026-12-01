@@ -3,6 +3,8 @@ package com.gde.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.List;
 
@@ -131,6 +133,67 @@ class DecompositionServiceTest {
         DecompositionService.DecompositionPlan defaultPlan = service.decomposePlan("Unusual Goal XYZ 123", "medium", "in-depth");
         assertNotNull(defaultPlan);
         assertTrue(defaultPlan.totalSubtasks > 0, "Default fallback in-depth plan must contain granular subtasks");
+    }
+
+    @ParameterizedTest(name = "''{0}'' must not match topic keyword ''{1}''")
+    @CsvSource({
+            "Learn HTML, ml",
+            "Learn XML and YAML, ml",
+            "Learn JavaScript, learn java",
+            "Build a Facebook clone, book",
+            "Improve customer satisfaction, sat",
+            "Learn by example, exam",
+            "Recreate my garden, create",
+            "Clear my nuclear backlog, nuclear"
+    })
+    @DisplayName("Keywords match whole words only (no substring false positives)")
+    void testNoSubstringFalsePositives(String goal, String forbiddenKeyword) {
+        DecompositionService.DecompositionPlan plan = service.decomposePlan(goal, "medium", "standard");
+        assertNotEquals(forbiddenKeyword, plan.matchedKeyword, "goal '" + goal + "' matched " + plan.matchedKeyword);
+    }
+
+    @ParameterizedTest(name = "''{0}'' -> {1} / {2}")
+    @CsvSource({
+            "Learn ML, TOPIC, ml",
+            "Master Java, TOPIC, java",
+            "Crack my exams, TOPIC, exam",
+            "Learn JavaScript, VERB, learn",
+            "Build a Drone, VERB, build",
+            "Run a marathon, DEFAULT, default"
+    })
+    @DisplayName("Whole-word matching still finds real keywords, including simple plurals")
+    void testExpectedMatches(String goal, String type, String keyword) {
+        DecompositionService.DecompositionPlan plan = service.decomposePlan(goal, "medium", "standard");
+        assertEquals(type, plan.matchType);
+        assertEquals(keyword, plan.matchedKeyword);
+    }
+
+    @Test
+    @DisplayName("Verb topic extraction drops the verb and leading filler words")
+    void testTopicExtraction() {
+        DecompositionService.DecompositionPlan plan = service.decomposePlan("Build a Drone", "medium", "standard");
+        assertTrue(plan.explanation.contains("targeting 'drone'"), plan.explanation);
+        assertTrue(plan.tasks.get(0).description.endsWith("for drone"), plan.tasks.get(0).description);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"easy", "medium", "hard"})
+    @DisplayName("In-depth: every phase's days equal the sum of its sub-steps on every difficulty")
+    void testPhaseDaysEqualSubstepSum(String difficulty) {
+        for (String goal : new String[]{"Learn Python", "Learn Web Development", "Build a drone", "Unusual Goal XYZ"}) {
+            DecompositionService.DecompositionPlan plan = service.decomposePlan(goal, difficulty, "in-depth");
+            for (DecompositionService.TaskBuildResult t : plan.tasks) {
+                int sum = t.children.stream().mapToInt(c -> c.estimatedDays).sum();
+                assertEquals(sum, t.estimatedDays, goal + "/" + difficulty + ": " + t.description);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Null or symbol-only titles never crash the engine")
+    void testDegenerateTitles() {
+        assertEquals("DEFAULT", service.decomposePlan(null, "medium").matchType);
+        assertEquals("DEFAULT", service.decomposePlan("!!!", "medium").matchType);
     }
 
     @Test

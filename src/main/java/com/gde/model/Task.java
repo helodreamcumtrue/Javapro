@@ -11,7 +11,11 @@ import jakarta.persistence.*;
  *              estimated_days, depends_on_task_id, score, completed)
  */
 @Entity
-@Table(name = "tasks")
+@Table(name = "tasks", indexes = {
+        // Every read path filters by goal_id ("all tasks of goal X"), so index it.
+        @Index(name = "idx_tasks_goal_id", columnList = "goal_id"),
+        @Index(name = "idx_tasks_parent_id", columnList = "parent_id")
+})
 public class Task {
 
     @Id

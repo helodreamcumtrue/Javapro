@@ -11,6 +11,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * ============================================================
@@ -54,12 +55,10 @@ public class DecompositionService {
      * already wired with parentId (tree), orderIndex, dependsOnTaskId
      * (sequential dependency chain) and a computed importance score.
      *
-     * NOTE: ids are not set here (that happens on DB save), so parent-child
-     * linking during the initial build uses a temporary negative-int key
-     * system resolved by the caller (GoalController) after persistence.
-     * To keep this simple and robust, we instead return a TaskBuildResult
-     * tree structure that the controller persists top-down (parents first),
-     * so real DB-generated ids can be used for parentId / dependsOnTaskId.
+     * NOTE: ids are not set here (that happens on DB save). We return an
+     * in-memory TaskBuildResult tree that GoalService persists top-down
+     * (parents first), so real DB-generated ids can be used for
+     * parentId / dependsOnTaskId.
      */
     public static class DecompositionPlan {
         public List<TaskBuildResult> tasks;
@@ -172,7 +171,7 @@ public class DecompositionService {
             TaskBuildResult extra = new TaskBuildResult();
             extra.description = "Deep-dive: explore advanced topics and edge cases";
             extra.priority = "MEDIUM";
-            extra.estimatedDays = Math.max(2, (int) Math.round(5 * multiplier));
+            extra.estimatedDays = Math.max(2, (int) Math.round(4 * multiplier));
             extra.children = new ArrayList<>();
             if (isInDepth) {
                 TaskBuildResult sub1 = new TaskBuildResult();
@@ -186,6 +185,8 @@ public class DecompositionService {
                 sub2.priority = "MEDIUM";
                 sub2.estimatedDays = Math.max(1, (int) Math.round(2 * multiplier));
                 extra.children.add(sub2);
+
+                extra.estimatedDays = sub1.estimatedDays + sub2.estimatedDays;
             }
             result.add(extra);
         }
@@ -226,8 +227,7 @@ public class DecompositionService {
     private MatchedRule findTopicMatch(String cleanedGoal) {
         for (TopicRule rule : ruleSet.topicRules) {
             for (String keyword : rule.keywords) {
-                String cleanKeyword = cleanGoal(keyword);
-                if (cleanedGoal.contains(cleanKeyword)) {
+                if (containsPhrase(cleanedGoal, cleanGoal(keyword))) {
                     return new MatchedRule(keyword, rule.tasks);
                 }
             }
@@ -239,7 +239,7 @@ public class DecompositionService {
         for (VerbTemplate template : ruleSet.verbTemplates) {
             for (String keyword : template.keywords) {
                 String cleanKeyword = cleanGoal(keyword);
-                if (cleanedGoal.contains(cleanKeyword)) {
+                if (containsPhrase(cleanedGoal, cleanKeyword)) {
                     String topic = extractTopic(cleanedGoal, cleanKeyword);
                     return new MatchedVerb(keyword, topic, substituteTopic(template.tasks, topic));
                 }
@@ -248,13 +248,29 @@ public class DecompositionService {
         return null;
     }
 
-    private List<RuleTask> applyDefault(String originalGoal) {
-        return substituteTopic(ruleSet.defaultTemplate, originalGoal);
+    /**
+     * Whole-word phrase match on already-cleaned text (lowercase, alphanumerics + single spaces).
+     * Allows a simple trailing plural "s", so "exams" matches "exam" but "html" never matches "ml"
+     * and "javascript" never matches "java".
+     */
+    static boolean containsPhrase(String cleanedText, String cleanedPhrase) {
+        if (cleanedText.isEmpty() || cleanedPhrase.isEmpty()) return false;
+        return Pattern.compile("(^| )" + Pattern.quote(cleanedPhrase) + "s?( |$)").matcher(cleanedText).find();
     }
 
-    /** Removes the matched verb keyword from the goal string to get the remaining "topic" phrase. */
+    private List<RuleTask> applyDefault(String originalGoal) {
+        String goal = (originalGoal == null) ? "" : originalGoal.trim();
+        return substituteTopic(ruleSet.defaultTemplate, goal);
+    }
+
+    private static final Pattern LEADING_FILLER = Pattern.compile("^((a|an|the|my|to|for|on|in|at|of) )+");
+
+    /** Removes the matched verb (as a whole word) and leading filler words to get the "topic" phrase. */
     private String extractTopic(String normalizedGoal, String keyword) {
-        String topic = normalizedGoal.replaceFirst(keyword.toLowerCase(Locale.ROOT), "").trim();
+        String topic = normalizedGoal
+                .replaceFirst("(^| )" + Pattern.quote(keyword) + "s?( |$)", " ")
+                .trim();
+        topic = LEADING_FILLER.matcher(topic).replaceFirst("").trim();
         if (topic.isEmpty()) {
             topic = normalizedGoal;
         }
@@ -320,6 +336,12 @@ public class DecompositionService {
                 }
             } else {
                 node.children = new ArrayList<>();
+            }
+            // Keep the tree internally consistent: a phase takes as long as its sub-steps.
+            // (Scaling parent and children separately by the difficulty multiplier and rounding
+            // each one caused the phase total and its sub-step sum to drift apart on easy/hard.)
+            if (!node.children.isEmpty()) {
+                node.estimatedDays = node.children.stream().mapToInt(c -> c.estimatedDays).sum();
             }
             nodes.add(node);
         }

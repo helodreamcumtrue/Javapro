@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 
 /**
  * Represents a user-defined goal, e.g. "Learn Web Development".
- * Table: Goals(id, title, difficulty, created_at)
+ * Table: goals(id, title, difficulty, created_at, match_type, matched_keyword, explanation, depth)
  */
 @Entity
 @Table(name = "goals")

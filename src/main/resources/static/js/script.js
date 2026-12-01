@@ -8,6 +8,7 @@ const API_BASE = ''; // Uses root endpoints (/goal, /tasks, /goals)
 let currentGoalData = null;
 let currentFilter = 'all'; // 'all' | 'pending' | 'completed'
 let cachedGoals = [];
+let isLoading = false; // true while a request is in flight (blocks duplicate submits)
 
 // DOM References
 const goalForm = document.getElementById('goalForm');
@@ -282,6 +283,8 @@ document.querySelectorAll('.preset-chip').forEach(chip => {
 // ===================================================================
 goalForm.addEventListener('submit', async (e) => {
   e.preventDefault();
+  // Preset chips / demo card dispatch 'submit' directly, so guard against duplicate requests.
+  if (isLoading) return;
   hideError();
   playSound('click');
 
@@ -306,7 +309,7 @@ goalForm.addEventListener('submit', async (e) => {
       body: JSON.stringify({ title, difficulty, depth })
     });
 
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
       showError(data.error || 'Failed to decompose goal.');
@@ -356,7 +359,7 @@ function renderPlan(goalResponse) {
   }
 
   // Rule Inspector Trace
-  ruleMatchType.textContent = goalResponse.matchType || 'TOPIC_MATCH';
+  ruleMatchType.textContent = goalResponse.matchType || 'DEFAULT';
   ruleExplanation.textContent = goalResponse.explanation || 'Rule matching applied.';
   ruleKeyword.textContent = goalResponse.matchedKeyword || 'none';
 
@@ -392,11 +395,34 @@ function renderPlan(goalResponse) {
 // ===================================================================
 // Render Task Tree (Top-Level & Subtasks)
 // ===================================================================
+// Maps a task's database id -> its human step label ("1", "1.2", ...), so the
+// dependency chip can say "After step 1.2" instead of showing a raw database id.
+let stepLabels = new Map();
+
+function buildStepLabels(tasks, prefix = '') {
+  tasks.forEach((t, idx) => {
+    const label = prefix ? `${prefix}.${idx + 1}` : `${idx + 1}`;
+    stepLabels.set(t.id, label);
+    if (t.children && t.children.length > 0) buildStepLabels(t.children, label);
+  });
+}
+
+// A task is shown if it matches the filter OR any of its descendants does,
+// so a completed sub-step under a still-pending phase stays visible in "Completed".
+function matchesFilter(task) {
+  if (currentFilter === 'all') return true;
+  const self = currentFilter === 'completed' ? !!task.completed : !task.completed;
+  if (self) return true;
+  return (task.children || []).some(matchesFilter);
+}
+
 function renderTaskTree() {
   if (!currentGoalData || !currentGoalData.tasks) return;
 
   taskTree.innerHTML = '';
   const rootTasks = currentGoalData.tasks;
+  stepLabels = new Map();
+  buildStepLabels(rootTasks);
 
   rootTasks.forEach((task, idx) => {
     const taskEl = createTaskElement(task, `${idx + 1}`);
@@ -407,10 +433,9 @@ function renderTaskTree() {
 }
 
 function createTaskElement(task, indexStr) {
-  // Check filter
+  // Check filter (keeps ancestors of matching sub-steps)
   const isCompleted = !!task.completed;
-  if (currentFilter === 'completed' && !isCompleted) return null;
-  if (currentFilter === 'pending' && isCompleted) return null;
+  if (!matchesFilter(task)) return null;
 
   const hasChildren = task.children && task.children.length > 0;
 
@@ -469,7 +494,7 @@ function createTaskElement(task, indexStr) {
   if (task.dependsOnTaskId) {
     const depChip = document.createElement('span');
     depChip.className = 'task-dep-chip';
-    depChip.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg> Dep: Step ${task.dependsOnTaskId}`;
+    depChip.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg> After step ${stepLabels.get(task.dependsOnTaskId) || '?'}`;
     content.appendChild(depChip);
   }
 
@@ -540,16 +565,23 @@ async function toggleTaskStatus(taskId, checkbox, rowElement) {
     }
 
     const res = await response.json();
-    const newStatus = res.completed;
 
-    // Mutate in-memory tree state
-    updateTaskCompletedState(currentGoalData.tasks, taskId, newStatus);
+    // The server cascades: ticking a phase ticks its sub-steps, and a phase becomes
+    // complete/incomplete when its sub-steps do. Apply every change it reports.
+    const updates = Array.isArray(res.updated) && res.updated.length > 0
+      ? res.updated
+      : [{ taskId: res.taskId, completed: res.completed }];
 
-    if (newStatus) {
-      rowElement.classList.add('completed');
-    } else {
-      rowElement.classList.remove('completed');
-    }
+    updates.forEach(u => {
+      updateTaskCompletedState(currentGoalData.tasks, u.taskId, u.completed);
+      const row = taskTree.querySelector(`.task-row[data-task-id="${u.taskId}"]`);
+      if (row) {
+        row.classList.toggle('completed', !!u.completed);
+        const box = row.querySelector('.task-checkbox');
+        if (box) box.checked = !!u.completed;
+      }
+    });
+    if (rowElement) rowElement.classList.toggle('completed', !!res.completed);
 
     updateProgressStats();
 
@@ -640,7 +672,7 @@ async function loadHistory() {
     if (!res.ok) return;
 
     cachedGoals = await res.json();
-    renderHistoryList(cachedGoals);
+    renderHistoryList(filterGoalsBySearch(cachedGoals));
   } catch (err) {
     console.error('Failed to load history:', err);
   }
@@ -756,10 +788,15 @@ function highlightActiveHistory(goalId) {
 }
 
 // History Search Filter
-historySearch.addEventListener('input', (e) => {
-  const query = e.target.value.toLowerCase().trim();
-  const filtered = cachedGoals.filter(g => g.title.toLowerCase().includes(query));
-  renderHistoryList(filtered);
+// Applies the current search box text, so re-renders (after create/delete) keep the filter.
+function filterGoalsBySearch(goals) {
+  const query = (historySearch.value || '').toLowerCase().trim();
+  if (!query) return goals;
+  return goals.filter(g => (g.title || '').toLowerCase().includes(query));
+}
+
+historySearch.addEventListener('input', () => {
+  renderHistoryList(filterGoalsBySearch(cachedGoals));
 });
 
 // ===================================================================
@@ -826,10 +863,13 @@ function hideError() {
   errorBox.classList.add('hidden');
 }
 
-function setLoading(isLoading) {
-  decomposeBtn.disabled = isLoading;
-  btnText.textContent = isLoading ? 'Processing Rules...' : 'Decompose Goal';
-  if (isLoading) {
+
+function setLoading(loading) {
+  isLoading = loading;
+  decomposeBtn.disabled = loading;
+  document.querySelectorAll('.preset-chip').forEach(chip => { chip.disabled = loading; });
+  btnText.textContent = loading ? 'Processing Rules...' : 'Decompose Goal';
+  if (loading) {
     btnSpinner.classList.remove('hidden');
   } else {
     btnSpinner.classList.add('hidden');

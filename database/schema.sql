@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS goals (
     match_type       TEXT,                      -- 'TOPIC' | 'VERB' | 'DEFAULT'
     matched_keyword  TEXT,                      -- keyword that triggered the rule
     explanation      TEXT,                      -- human-readable decomposition reasoning
-    depth            TEXT DEFAULT 'in-depth'    -- 'standard' | 'in-depth'
+    depth            TEXT                       -- 'standard' | 'in-depth' (app defaults it to 'in-depth')
 );
 
 CREATE TABLE IF NOT EXISTS tasks (
@@ -37,6 +37,13 @@ CREATE TABLE IF NOT EXISTS tasks (
     FOREIGN KEY (parent_id) REFERENCES tasks(id),
     FOREIGN KEY (depends_on_task_id) REFERENCES tasks(id)
 );
+
+-- Indexes (declared on the Task entity via @Table(indexes=...)): every read filters by goal_id
+CREATE INDEX IF NOT EXISTS idx_tasks_goal_id   ON tasks(goal_id);
+CREATE INDEX IF NOT EXISTS idx_tasks_parent_id ON tasks(parent_id);
+
+-- Note: allowed values for difficulty / depth / priority are enforced by the application
+-- (bean validation + GoalService), not by CHECK constraints in the database.
 
 -- Example query: get all top-level tasks for a goal, in order
 -- SELECT * FROM tasks WHERE goal_id = 1 AND parent_id IS NULL ORDER BY order_index;
