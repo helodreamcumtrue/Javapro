@@ -5,7 +5,7 @@ A full-stack, **100% free, 100% local, rule-based** system that takes a user-def
 > **Zero External AI/ML models. No OpenAI/Gemini/Anthropic API keys. Zero cloud billing.**
 > Every decomposition is produced deterministically in milliseconds via whole-word keyword matching, verb template extraction, and heuristic fallbacks over a customizable dataset (`rules.json`).
 
-🌐 **Live demo:** **[https://goalll.onrender.com/](https://goalll.onrender.com/)** (hosted on Render; see [Deployment](#-deployment-guide))
+🌐 **Live demo:** **[https://goalll.onrender.com/](https://goalll.onrender.com/)** (hosted on Render)
 
 ---
 
@@ -292,63 +292,46 @@ Integration tests run with the `test` profile (`src/test/resources/application-t
 
 ---
 
-## 🎓 College Viva / Evaluation Quick Q&A
+## 📁 Project Structure
 
-**Q1: How does this system decompose goals without an AI model like OpenAI or Gemini?**
-> It uses deterministic keyword matching against an extensible JSON dataset (`rules.json`). It analyzes noun topics, detects action verbs, extracts target subjects, applies time/difficulty multipliers, and connects tasks into a directed dependency tree.
-
-**Q2: How does the tree hierarchy work in the database?**
-> The `tasks` table uses an adjacency list pattern with a nullable `parent_id` column referencing another `tasks(id)`. When building the response, `GoalService.java` converts the flat list into a nested `TaskNode` tree recursively.
-
-**Q3: How are dependencies handled?**
-> Each task stores `depends_on_task_id`, pointing to the previous sibling (its prerequisite). Because ids only exist after saving, `GoalService.persistTree` saves tasks parents-first and uses an `IdentityHashMap` to map each in-memory node to its new database id. Dependencies are advisory: the UI shows them ("After step 1.2") but does not block ticking a task out of order.
-
-**Q4: What happens when the input is invalid?**
-> Bean Validation on `GoalRequest` (`@NotBlank`, `@Size(max=200)`, `@Pattern`) rejects bad input, and `GlobalExceptionHandler` turns every exception into a JSON `{"error": ...}` with the right status: 400 for bad input or malformed JSON, 404 for unknown ids, 405 for a wrong HTTP method, 415 for a wrong content type, and 500 (details logged, not shown) for anything unexpected.
-
-**Q5: How would you scale it?**
-> Move from SQLite to PostgreSQL, run several stateless app instances behind a load balancer, add authentication and pagination, and cache plans (the engine is deterministic).
+```
+Javapro/
+├── src/
+│   ├── main/
+│   │   ├── java/com/gde/
+│   │   │   ├── GoalDecompositionEngineApplication.java   # Entry point
+│   │   │   ├── config/        CorsConfig.java             # CORS settings
+│   │   │   ├── controller/    GoalController.java         # REST endpoints
+│   │   │   │                  GlobalExceptionHandler.java # JSON error responses
+│   │   │   ├── dto/           GoalRequest, GoalResponse, TaskNode
+│   │   │   ├── model/         Goal, Task                  # JPA entities
+│   │   │   ├── repository/    GoalRepository, TaskRepository
+│   │   │   └── service/       DecompositionService        # Rule engine
+│   │   │                      GoalService                 # Persistence & tree logic
+│   │   │                      RuleModels                  # rules.json mapping
+│   │   └── resources/
+│   │       ├── application.properties
+│   │       ├── rules.json                                 # Knowledge base
+│   │       └── static/        index.html, css/, js/       # Frontend
+│   └── test/                                              # Unit + integration tests
+├── database/schema.sql                                    # Schema reference
+├── Dockerfile, docker-compose.yml                         # Container setup
+├── run.bat, run.sh                                        # One-click start scripts
+└── pom.xml                                                # Maven build
+```
 
 ---
 
-## 🚢 Deployment Guide
+## 🤝 Contributing
 
-### Live Deployment: Render
-The app is hosted on **[Render](https://render.com/)** at **[https://goalll.onrender.com/](https://goalll.onrender.com/)**. It is deployed as a Docker web service built from the included `Dockerfile`.
+1. Create a branch from `main`.
+2. Make your changes. New topics or verb templates can be added in `src/main/resources/rules.json` without touching Java code.
+3. Run `mvn clean test` and make sure all tests pass.
+4. Open a pull request describing what changed and why.
 
-How it is set up (and how to reproduce it):
-1. Push this repository to **GitHub**.
-2. On Render: **New +** -> **Web Service** -> select the GitHub repository.
-3. Choose the **Docker** runtime. Render detects the `Dockerfile`, builds the JAR in stage 1 and runs it on a slim JRE in stage 2.
-4. Render injects the `PORT` environment variable and the app listens on it (`server.port=${PORT:8080}`). No other configuration is required.
-5. Click **Deploy**. With **auto-deploy** enabled, every push to the connected branch triggers a new build and deploy.
+---
 
-Things to know about the Render deployment:
-- **Cold starts**: free Render instances sleep after a period of inactivity. The first request afterwards can take up to about a minute while the container starts.
-- **Data persistence**: the SQLite file lives inside the container (`/app/data/goal_decomposition.db`). On the free plan the filesystem is ephemeral, so saved goals are lost when the service restarts or redeploys. To keep data, attach a Render **persistent disk** mounted at `/app/data` (paid plans) or move to a managed database such as Render PostgreSQL.
-- **Single instance**: SQLite allows one writer, so the service should run as one instance. Scaling out requires a server database first.
-
-### Other Hosting Options (Railway / Koyeb)
-The same Docker setup works on [Railway](https://railway.app/) or Koyeb: create a web service from the GitHub repo, choose Docker, and deploy.
-
-### Option 2: Docker Compose (Any Server or VPS)
-Run directly with persistent storage:
-```bash
-docker compose up -d --build
-```
-Access at: `http://localhost:8080` (or `http://your-server-ip:8080`).
-
-### Option 3: Traditional Linux VPS / AWS EC2 / DigitalOcean
-1. Install Java 17 (or newer):
-   ```bash
-   sudo apt update && sudo apt install -y openjdk-17-jre-headless
-   ```
-2. Build the executable JAR:
-   ```bash
-   mvn clean package -DskipTests
-   ```
-3. Run as background service:
-   ```bash
-   nohup java -jar target/goal-decomposition-engine.jar --server.port=8080 > app.log 2>&1 &
-   ```
-
+<p align="center">
+  Built with Java, Spring Boot & SQLite • Fully rule-based, no external AI<br>
+  <a href="https://goalll.onrender.com/">Try the live demo →</a>
+</p>
