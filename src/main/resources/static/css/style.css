@@ -1,6 +1,6 @@
 /* ===================================================================
    Goal Decomposition Engine - Client Interface
-   High-Aesthetic Dark Theme • Neon Lime Accents • Atmospheric Glow
+   High-Aesthetic Dark Theme • Neon Lime Accents
    =================================================================== */
 
 :root {
@@ -32,11 +32,9 @@
   --lime-active: #b4f028;
   --lime-light: rgba(195, 250, 59, 0.1);
   --lime-border: rgba(195, 250, 59, 0.28);
-  --lime-glow: rgba(195, 250, 59, 0.32);
 
   /* Secondary Accents */
   --accent-purple: #8b5cf6;
-  --accent-purple-glow: rgba(139, 92, 246, 0.25);
   --accent-rose: #f43f5e;
   --accent-rose-light: rgba(244, 63, 94, 0.12);
   --accent-amber: #f59e0b;
@@ -54,15 +52,12 @@
     0 1px 3px rgba(0, 0, 0, 0.5),
     0 8px 20px -2px rgba(0, 0, 0, 0.7),
     0 24px 48px -6px rgba(0, 0, 0, 0.85),
-    0 0 24px -4px rgba(195, 250, 59, 0.14),
     inset 0 1px 0 0 rgba(255, 255, 255, 0.18);
   --shadow-signal: 
     0 2px 4px rgba(0, 0, 0, 0.45),
     0 12px 28px -4px rgba(0, 0, 0, 0.75),
     0 30px 60px -10px rgba(0, 0, 0, 0.88),
-    0 0 35px rgba(139, 92, 246, 0.16),
     inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
-  --shadow-lime: 0 0 20px rgba(195, 250, 59, 0.22);
 
   --radius-xs: 4px;
   --radius-sm: 6px;
@@ -93,32 +88,6 @@ body {
   -webkit-font-smoothing: antialiased;
   position: relative;
   overflow-x: hidden;
-}
-
-/* ================= Ambient Background Glow Meshes ================= */
-.ambient-glow {
-  position: fixed;
-  border-radius: 50%;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.glow-purple {
-  width: 750px;
-  height: 550px;
-  top: -80px;
-  left: 20%;
-  background: radial-gradient(ellipse at center, rgba(93, 44, 168, 0.28) 0%, rgba(67, 24, 110, 0.12) 45%, transparent 70%);
-  filter: blur(70px);
-}
-
-.glow-lime {
-  width: 600px;
-  height: 500px;
-  top: 140px;
-  right: 5%;
-  background: radial-gradient(circle at center, rgba(195, 250, 59, 0.08) 0%, rgba(163, 230, 53, 0.02) 50%, transparent 70%);
-  filter: blur(80px);
 }
 
 .bg-grid-overlay {
@@ -168,7 +137,6 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 12px rgba(195, 250, 59, 0.12);
 }
 
 .brand-dot {
@@ -176,7 +144,6 @@ body {
   height: 9px;
   border-radius: 3px;
   background: var(--lime-primary);
-  box-shadow: 0 0 8px var(--lime-primary);
 }
 
 .brand-text {
@@ -280,14 +247,14 @@ body {
   justify-content: center;
   gap: 8px;
   text-decoration: none;
-  box-shadow: 0 2px 10px rgba(195, 250, 59, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
   transition: all var(--transition-fast);
 }
 
 .btn-primary-lime:hover {
   background: var(--lime-hover);
   transform: translateY(-1px);
-  box-shadow: 0 4px 18px rgba(195, 250, 59, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 
 .btn-primary-lime:active {
@@ -359,7 +326,6 @@ body {
 .kicker-dot {
   color: var(--lime-primary);
   font-size: 9px;
-  box-shadow: 0 0 8px var(--lime-primary);
 }
 
 .hero-title {
@@ -374,7 +340,6 @@ body {
 
 .text-lime {
   color: var(--lime-primary);
-  text-shadow: 0 0 35px rgba(195, 250, 59, 0.28);
 }
 
 .hero-subtitle {
@@ -473,7 +438,7 @@ body {
 .signal-card:hover {
   transform: translateY(-3px);
   border-color: rgba(195, 250, 59, 0.4);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), 0 16px 36px -4px rgba(0, 0, 0, 0.8), 0 36px 70px -10px rgba(0, 0, 0, 0.9), 0 0 35px rgba(195, 250, 59, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), 0 16px 36px -4px rgba(0, 0, 0, 0.8), 0 36px 70px -10px rgba(0, 0, 0, 0.9), inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
 }
 
 .signal-card:focus-visible {
@@ -500,7 +465,6 @@ body {
   height: 8px;
   border-radius: 50%;
   background: var(--lime-primary);
-  box-shadow: 0 0 8px var(--lime-primary);
   position: relative;
 }
 
@@ -555,7 +519,6 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 16px rgba(139, 92, 246, 0.2);
   flex-shrink: 0;
 }
 
@@ -979,7 +942,6 @@ body {
 .depth-btn.active, .depth-option input[type="radio"]:checked + .depth-btn {
   border-color: var(--lime-primary);
   background: rgba(195, 250, 59, 0.08);
-  box-shadow: 0 0 16px rgba(195, 250, 59, 0.12);
 }
 
 .depth-btn.active .depth-btn-top strong, .depth-option input[type="radio"]:checked + .depth-btn .depth-btn-top strong {
@@ -1037,7 +999,6 @@ body {
 .diff-btn.active, .diff-option input[type="radio"]:checked + .diff-btn {
   border-color: var(--lime-primary);
   background: rgba(195, 250, 59, 0.08);
-  box-shadow: 0 0 16px rgba(195, 250, 59, 0.12);
 }
 
 .diff-btn.active strong, .diff-option input[type="radio"]:checked + .diff-btn strong {
@@ -1225,7 +1186,6 @@ body {
 .goal-history-item.active {
   border-color: var(--lime-primary);
   background: rgba(195, 250, 59, 0.05);
-  box-shadow: 0 0 14px rgba(195, 250, 59, 0.1);
 }
 
 .history-item-left {
@@ -1308,7 +1268,6 @@ body {
   align-items: center;
   justify-content: center;
   margin-bottom: 22px;
-  box-shadow: 0 0 24px rgba(195, 250, 59, 0.15);
 }
 
 .empty-illustration {
@@ -1596,7 +1555,6 @@ body {
 .progress-fill {
   height: 100%;
   background: linear-gradient(90deg, #84cc16, var(--lime-primary));
-  box-shadow: 0 0 12px var(--lime-glow);
   border-radius: var(--radius-full);
   transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -1739,7 +1697,6 @@ body {
 .task-checkbox:checked {
   background: var(--lime-primary);
   border-color: var(--lime-primary);
-  box-shadow: 0 0 10px rgba(195, 250, 59, 0.35);
 }
 
 .task-checkbox:checked::after {
